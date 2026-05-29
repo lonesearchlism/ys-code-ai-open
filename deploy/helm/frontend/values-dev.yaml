@@ -1,0 +1,16 @@
+replicaCount: 1
+
+image:
+  tag: latest # auto-frontend   ← CI bot 自动更新这一行
+
+ingress:
+  host: ys.localhost
+  tls: false
+
+resources:
+  requests:
+    cpu: 30m
+    memory: 32Mi
+  limits:
+    cpu: 100m
+    memory: 64Mi

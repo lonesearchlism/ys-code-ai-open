@@ -1,0 +1,62 @@
+replicaCount: 1
+
+image:
+  repository: ghcr.io/your-org/ys-code-ai-open/ys-backend
+  pullPolicy: IfNotPresent
+  tag: latest
+
+imagePullSecrets:
+  - name: ghcr-secret
+
+service:
+  type: ClusterIP
+  port: 8910
+
+# Spring Boot 环境变量
+# 敏感值通过 secret.yaml 注入，非敏感值在这里
+env:
+  # MUST be overridden per env — each values-<env>.yaml sets the correct K8s service name
+  SPRING_DATASOURCE_URL: "jdbc:mysql://ys-mysql:3306/ys-open?characterEncoding=UTF-8&useUnicode=true&useSSL=false&serverTimezone=Asia/Shanghai&tinyInt1isBit=false&allowPublicKeyRetrieval=true"
+  SPRING_DATA_REDIS_PORT: "6379"
+
+# 敏感值 — 在各环境 values-*.yaml 里覆盖 secretRef 名称
+secret:
+  name: ys-backend-secret
+  # kubectl create secret generic ys-backend-secret \
+  #   --from-literal=db-username=ysapp \
+  #   --from-literal=db-password=xxx \
+  #   --from-literal=redis-password=xxx
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: 1000m
+    memory: 1Gi
+
+# JVM 通过容器感知内存自动调整 (MaxRAMPercentage=75)
+jvmOptions: "-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError"
+
+# Switch to /yscode-open/actuator/health once Spring Actuator is added to the project
+readinessProbe:
+  httpGet:
+    path: /yscode-open/doc.html
+    port: 8910
+  initialDelaySeconds: 60
+  periodSeconds: 15
+  failureThreshold: 5
+
+livenessProbe:
+  httpGet:
+    path: /yscode-open/doc.html
+    port: 8910
+  initialDelaySeconds: 90
+  periodSeconds: 30
+  failureThreshold: 3
+
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 4
+  targetCPUUtilizationPercentage: 70

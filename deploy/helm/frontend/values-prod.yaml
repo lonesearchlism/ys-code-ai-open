@@ -1,0 +1,16 @@
+replicaCount: 3
+
+image:
+  tag: latest # promoted manually — CI never auto-bumps prod
+
+ingress:
+  host: ys.yourdomain.com
+  tls: true
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 64Mi
+  limits:
+    cpu: 300m
+    memory: 128Mi

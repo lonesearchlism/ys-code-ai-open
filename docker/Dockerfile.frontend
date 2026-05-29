@@ -1,0 +1,26 @@
+# ── Stage 1: Build ──────────────────────────────────────────────────────────
+FROM node:20-alpine AS build
+WORKDIR /app
+
+# Install dependencies first (cached layer)
+COPY ys-vue-open/package*.json ./
+RUN npm ci --prefer-offline
+
+COPY ys-vue-open/ ./
+
+# VITE_PUBLIC_PATH controls the asset base URL baked into the bundle.
+# Default is "/" for Docker (the .env file has "/ysCode-vue-preview/" for CDN preview).
+# VITE_OPEN_CDN must be "false" — CDN mode is not used inside Docker.
+ARG VITE_PUBLIC_PATH=/
+RUN printf 'VITE_PUBLIC_PATH=%s\nVITE_OPEN_CDN=false\n' "${VITE_PUBLIC_PATH}" \
+    >> .env.production
+
+RUN npm run build
+
+# ── Stage 2: Runtime ────────────────────────────────────────────────────────
+FROM nginx:alpine
+COPY --from=build /app/dist        /usr/share/nginx/html
+COPY              docker/nginx.conf /etc/nginx/conf.d/default.conf
+
+EXPOSE 80
+CMD ["nginx", "-g", "daemon off;"]

@@ -1,0 +1,39 @@
+# Git
+.git
+.gitignore
+.github
+
+# Build outputs
+ys-boot-open/**/target
+ys-vue-open/dist
+ys-vue-open/node_modules
+
+# IDE / tools
+.idea
+.vscode
+.claude
+graphify-out
+graphify-out/
+.graphify_*.json
+.graphify_*.txt
+
+# Docs / raw assets (not needed in image)
+docs
+raw
+AGENTS.md
+CLAUDE.md
+README.md
+
+# Logs
+*.log
+logs/
+
+# Env files — keep only examples
+docker/.env
+docker/.env.*
+!docker/.env.dev.example
+!docker/.env.prod.example
+
+# OS
+.DS_Store
+Thumbs.db

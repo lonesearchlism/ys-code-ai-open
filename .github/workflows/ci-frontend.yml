@@ -1,0 +1,112 @@
+name: CI — Frontend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ys-vue-open/**'
+      - 'docker/Dockerfile.frontend'
+      - 'docker/nginx.conf'
+      - '.github/workflows/ci-frontend.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'ys-vue-open/**'
+      - 'docker/Dockerfile.frontend'
+      - 'docker/nginx.conf'
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}/ys-frontend
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # ── 测试 ──────────────────────────────────────────────────────────────
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: ys-vue-open/package-lock.json
+
+      - name: Install dependencies
+        run: cd ys-vue-open && npm ci
+
+      - name: Lint
+        run: cd ys-vue-open && npm run lint-fix
+
+      - name: Build (smoke test)
+        run: |
+          cd ys-vue-open
+          VITE_PUBLIC_PATH=/ VITE_OPEN_CDN=false npm run build
+
+      # ── 安全扫描 ──────────────────────────────────────────────────────────
+      - name: Trivy vulnerability scan (source)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scan-ref: ys-vue-open
+          exit-code: 1
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+
+      # ── 构建并推送镜像 (仅 main 分支) ────────────────────────────────────
+      - name: Set up Docker Buildx
+        if: github.event_name == 'push'
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GHCR
+        if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push frontend image
+        if: github.event_name == 'push'
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: docker/Dockerfile.frontend
+          push: true
+          platforms: linux/amd64,linux/arm64
+          build-args: |
+            VITE_PUBLIC_PATH=/
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # ── 更新 manifests repo 中的 dev image tag ───────────────────────────
+      - name: Checkout manifests repo
+        if: github.event_name == 'push'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/ys-code-ai-manifests
+          token: ${{ secrets.MANIFESTS_PAT }}
+          path: manifests
+
+      - name: Bump frontend image tag (dev)
+        if: github.event_name == 'push'
+        run: |
+          cd manifests
+          sed -i "s|tag:.*# auto-frontend|tag: ${{ github.sha }} # auto-frontend|" \
+            deploy/helm/frontend/values-dev.yaml
+          git config user.email "ci@github.com"
+          git config user.name "CI Bot"
+          git add deploy/helm/frontend/values-dev.yaml
+          git diff --staged --quiet || git commit -m \
+            "chore(frontend): bump image to ${{ github.sha }}"
+          git pull --rebase origin $(git rev-parse --abbrev-ref HEAD)
+          git push

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: ys-frontend
+description: YS Code AI Open — Vue 3 frontend (Nginx)
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

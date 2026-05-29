@@ -1,0 +1,28 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ys-backend-prod
+  namespace: argocd
+  labels:
+    app: ys-backend
+    env: prod
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/your-org/ys-code-ai-manifests
+    targetRevision: HEAD
+    path: deploy/helm/backend
+    helm:
+      valueFiles:
+        - values.yaml
+        - values-prod.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: prod
+  syncPolicy:
+    # 生产环境 — 手动 sync，需要人工在 Argo CD UI 点击 Sync 或 merge PR
+    syncOptions:
+      - CreateNamespace=true
+      - PrunePropagationPolicy=foreground

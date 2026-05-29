@@ -1,0 +1,17 @@
+replicaCount: 2
+
+image:
+  tag: latest # auto-backend   ← 手动 PR 促进到 staging
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 512Mi
+  limits:
+    cpu: 800m
+    memory: 1Gi
+
+env:
+  SPRING_DATASOURCE_URL: "jdbc:mysql://ys-mysql-staging:3306/ys-open?characterEncoding=UTF-8&useUnicode=true&useSSL=false&serverTimezone=Asia/Shanghai&tinyInt1isBit=false&allowPublicKeyRetrieval=true"
+  SPRING_DATA_REDIS_HOST: ys-redis-staging
+  SPRING_DATA_REDIS_PORT: "6379"

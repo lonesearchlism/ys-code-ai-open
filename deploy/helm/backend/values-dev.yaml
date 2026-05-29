@@ -1,0 +1,18 @@
+replicaCount: 1
+
+image:
+  tag: latest # auto-backend   ← CI bot 自动更新这一行
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 768Mi
+
+# dev 环境 MySQL/Redis 也跑在集群内 (同 namespace)
+env:
+  SPRING_DATASOURCE_URL: "jdbc:mysql://ys-mysql-dev:3306/ys-open?characterEncoding=UTF-8&useUnicode=true&useSSL=false&serverTimezone=Asia/Shanghai&tinyInt1isBit=false&allowPublicKeyRetrieval=true"
+  SPRING_DATA_REDIS_HOST: ys-redis-dev
+  SPRING_DATA_REDIS_PORT: "6379"

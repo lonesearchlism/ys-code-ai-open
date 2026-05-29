@@ -1,0 +1,29 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ys-frontend-dev
+  namespace: argocd
+  labels:
+    app: ys-frontend
+    env: dev
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/your-org/ys-code-ai-manifests
+    targetRevision: HEAD
+    path: deploy/helm/frontend
+    helm:
+      valueFiles:
+        - values.yaml
+        - values-dev.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: dev
+  syncPolicy:
+    automated:
+      prune: true       # 删除 Git 中已移除的资源
+      selfHeal: true    # 自动撤销手动 kubectl 改动
+    syncOptions:
+      - CreateNamespace=true

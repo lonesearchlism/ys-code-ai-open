@@ -1,0 +1,29 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ys-backend-staging
+  namespace: argocd
+  labels:
+    app: ys-backend
+    env: staging
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/your-org/ys-code-ai-manifests
+    targetRevision: HEAD
+    path: deploy/helm/backend
+    helm:
+      valueFiles:
+        - values.yaml
+        - values-staging.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: staging
+  syncPolicy:
+    automated:
+      prune: true       # 删除 Git 中已移除的资源
+      selfHeal: true    # 自动撤销手动 kubectl 改动
+    syncOptions:
+      - CreateNamespace=true

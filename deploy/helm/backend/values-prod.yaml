@@ -1,0 +1,23 @@
+replicaCount: 3
+
+image:
+  tag: latest # auto-backend   ← 手动审批后促进到 prod
+
+resources:
+  requests:
+    cpu: 500m
+    memory: 768Mi
+  limits:
+    cpu: 2000m
+    memory: 2Gi
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 8
+  targetCPUUtilizationPercentage: 70
+
+env:
+  SPRING_DATASOURCE_URL: "jdbc:mysql://ys-mysql-prod:3306/ys-open?characterEncoding=UTF-8&useUnicode=true&useSSL=false&serverTimezone=Asia/Shanghai&tinyInt1isBit=false&allowPublicKeyRetrieval=true"
+  SPRING_DATA_REDIS_HOST: ys-redis-prod
+  SPRING_DATA_REDIS_PORT: "6379"

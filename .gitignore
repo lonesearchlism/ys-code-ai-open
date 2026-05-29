@@ -63,3 +63,15 @@ dist/
 *.pid
 *.seed
 *.pid.lock
+
+# ==================== Local env overrides ====================
+ys-boot-open/.env
+docker/.env
+docker/.env.dev
+docker/.env.prod
+
+# ==================== Claude Code internal ====================
+.claude/
+graphify-out/
+.graphify_*.json
+.graphify_uncached.txt

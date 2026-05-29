@@ -1,0 +1,39 @@
+# ── Stage 1: Build ──────────────────────────────────────────────────────────
+FROM maven:3.9-eclipse-temurin-21-alpine AS build
+WORKDIR /app
+
+# Copy pom files first to cache the dependency layer.
+# Re-downloaded only when a pom.xml changes.
+COPY ys-boot-open/pom.xml                         ./
+COPY ys-boot-open/ys-common/pom.xml               ys-common/pom.xml
+COPY ys-boot-open/ys-system/pom.xml               ys-system/pom.xml
+COPY ys-boot-open/ys-module/pom.xml               ys-module/pom.xml
+COPY ys-boot-open/ys-module/demo-biz/pom.xml      ys-module/demo-biz/pom.xml
+COPY ys-boot-open/ys-starter/pom.xml              ys-starter/pom.xml
+
+RUN mvn dependency:go-offline -B --no-transfer-progress
+
+# Copy source and build the fat JAR
+COPY ys-boot-open/ ./
+RUN mvn clean package -DskipTests -B --no-transfer-progress
+
+# ── Stage 2: Runtime ────────────────────────────────────────────────────────
+FROM eclipse-temurin:21-jre-alpine
+WORKDIR /app
+
+# curl is used by the docker-compose healthcheck
+RUN apk add --no-cache curl
+
+# Non-root user
+RUN addgroup -S ysapp && adduser -S ysapp -G ysapp
+USER ysapp
+
+COPY --from=build /app/ys-starter/target/*.jar app.jar
+
+EXPOSE 8910
+
+ENTRYPOINT ["java", \
+  "-XX:+UseContainerSupport", \
+  "-XX:MaxRAMPercentage=75.0", \
+  "-XX:+ExitOnOutOfMemoryError", \
+  "-jar", "/app/app.jar"]

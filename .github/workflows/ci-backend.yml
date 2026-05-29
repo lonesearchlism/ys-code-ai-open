@@ -1,0 +1,103 @@
+name: CI — Backend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ys-boot-open/**'
+      - 'docker/Dockerfile.backend'
+      - '.github/workflows/ci-backend.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'ys-boot-open/**'
+      - 'docker/Dockerfile.backend'
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}/ys-backend
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # ── 测试 ──────────────────────────────────────────────────────────────
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Run tests
+        run: |
+          cd ys-boot-open
+          mvn test -B --no-transfer-progress
+
+      # ── 安全扫描 ──────────────────────────────────────────────────────────
+      - name: Trivy vulnerability scan (source)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scan-ref: ys-boot-open
+          exit-code: 1
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+
+      # ── 构建并推送镜像 (仅 main 分支) ────────────────────────────────────
+      - name: Set up Docker Buildx
+        if: github.event_name == 'push'
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GHCR
+        if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push backend image
+        if: github.event_name == 'push'
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: docker/Dockerfile.backend
+          push: true
+          # 多平台 — arm64 for Apple Silicon / local dev, amd64 for prod
+          platforms: linux/amd64,linux/arm64
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # ── 更新 manifests repo 中的 dev image tag ───────────────────────────
+      - name: Checkout manifests repo
+        if: github.event_name == 'push'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/ys-code-ai-manifests
+          token: ${{ secrets.MANIFESTS_PAT }}
+          path: manifests
+
+      - name: Bump backend image tag (dev)
+        if: github.event_name == 'push'
+        run: |
+          cd manifests
+          sed -i "s|tag:.*# auto-backend|tag: ${{ github.sha }} # auto-backend|" \
+            deploy/helm/backend/values-dev.yaml
+          git config user.email "ci@github.com"
+          git config user.name "CI Bot"
+          git add deploy/helm/backend/values-dev.yaml
+          git diff --staged --quiet || git commit -m \
+            "chore(backend): bump image to ${{ github.sha }}"
+          git pull --rebase origin $(git rev-parse --abbrev-ref HEAD)
+          git push
